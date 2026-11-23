@@ -22,10 +22,10 @@
   federation as a service principal. Works with JSON, protobuf, Avro, and Arrow
   streams, and `recreateStream` reuses the stream's `FederatedToken`. See
   `examples/json/FederatedAuthExample.java`.
-- Added multiplexed streams (Beta) for JSON and Protocol Buffers via `multiplexed(streamCount)` on
-  the `json()` and `compiledProto(...)` sub-builders. A multiplexed stream spreads records
-  round-robin across sub-streams to raise throughput when one stream is the bottleneck. Ingest
-  methods return an opaque `long` message ID instead of an offset, and unlike other streams,
+- Added multiplexed streams (Beta) for JSON, Protocol Buffers, and Avro via `multiplexed(streamCount)`
+  on the `json()`, `compiledProto(...)`, and `avro(...)` sub-builders. A multiplexed stream spreads
+  records round-robin across sub-streams to raise throughput when one stream is the bottleneck.
+  Ingest methods return an opaque `long` message ID instead of an offset, and unlike other streams,
   multiplexed streams are thread-safe. See the README for details.
 
 ### Bug Fixes
@@ -59,5 +59,6 @@
   `InsertRecordsResponse` classes from the shared service proto. They are wire
   types, not a supported API.
 - New public API (Beta): `ZerobusMultiplexedJsonStream`, `ZerobusMultiplexedProtoStream`,
-  `StreamBuilder.MultiplexedStreamBuilder`, and `multiplexed(int)` on
-  `StreamBuilder.JsonStreamBuilder` and `StreamBuilder.ProtoStreamBuilder`.
+  `ZerobusMultiplexedAvroStream`, `StreamBuilder.MultiplexedStreamBuilder`, and `multiplexed(int)` on
+  `StreamBuilder.JsonStreamBuilder`, `StreamBuilder.ProtoStreamBuilder`, and
+  `StreamBuilder.AvroStreamBuilder`.
