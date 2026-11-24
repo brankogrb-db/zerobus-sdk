@@ -597,9 +597,17 @@ describe('Multiplexed stream native entry point', () => {
         for (const [name, value] of Object.entries(require('../index'))) {
             assert.notStrictEqual(value, undefined, `${name} is not in the loaded binary; rebuild`);
             if (typeof value !== 'function' || value.prototype === undefined) continue;
+            // Method names repeat across classes and in doc comments, so look only for a
+            // declaration line inside this class.
+            const declaration = typings.match(new RegExp(`export declare class ${name} [^\\n]*\\n([\\s\\S]*?)\\n\\}`));
+            assert.ok(declaration, `class ${name} is not in index.d.ts; rebuild`);
             for (const method of Object.getOwnPropertyNames(value.prototype)) {
                 if (method === 'constructor' || (name === 'ZerobusSdk' && method === '_createMultiplexedStream')) continue;
-                assert.match(typings, new RegExp(`\\b${method}\\b`), `${name}.${method} is not in index.d.ts; rebuild`);
+                assert.match(
+                    declaration[1],
+                    new RegExp(`^\\s+(?:get |set |static )?${method}\\(`, 'm'),
+                    `${name}.${method} is not in index.d.ts; rebuild`
+                );
             }
         }
         assert.match(typings, /class ZerobusMultiplexedStream/);
@@ -1283,28 +1291,19 @@ describe('Pre-network errors', () => {
         const create = (tableProperties: Omit<TableProperties, 'tableName'>, recordType?: RecordType) =>
             nativeSdk.createStream({ tableName: 'c.s.t', ...tableProperties }, 'id', 'secret', { recordType, recovery: false });
 
-        it('throws on base64 that is not a DescriptorProto', () => {
+        it('throws format errors synchronously, decoding the descriptor first', () => {
             const garbage = Buffer.from([0xff, 0xff, 0xff]).toString('base64');
-            assert.throws(() => create({ descriptorProto: garbage }, RecordType.Proto), /Failed to parse descriptor proto/);
-        });
-
-        it('throws when descriptorProto and avroSchema are both set', () => {
-            assert.throws(() => create({ descriptorProto: validDescriptor, avroSchema }), /mutually exclusive/);
-        });
-
-        it('throws when avroSchema is set with a non-Avro recordType', () => {
-            assert.throws(
-                () => create({ avroSchema }, RecordType.Json),
-                /avroSchema is set but recordType is not RecordType.Avro/
-            );
-        });
-
-        it('throws when recordType is Avro without an avroSchema', () => {
-            assert.throws(() => create({}, RecordType.Avro), /no avroSchema was provided/);
-        });
-
-        it('decodes the descriptor before checking exclusivity with avroSchema', () => {
-            assert.throws(() => create({ descriptorProto: '%%%', avroSchema }), /Failed to decode descriptor/);
+            const cases: Array<[Omit<TableProperties, 'tableName'>, RecordType | undefined, RegExp]> = [
+                [{ descriptorProto: garbage }, RecordType.Proto, /Failed to parse descriptor proto/],
+                [{ descriptorProto: validDescriptor, avroSchema }, undefined, /mutually exclusive/],
+                [{ avroSchema }, RecordType.Json, /avroSchema is set but recordType is not RecordType.Avro/],
+                [{}, RecordType.Avro, /no avroSchema was provided/],
+                // The descriptor is decoded before exclusivity with avroSchema is checked.
+                [{ descriptorProto: '%%%', avroSchema }, undefined, /Failed to decode descriptor/],
+            ];
+            for (const [tableProperties, recordType, expected] of cases) {
+                assert.throws(() => create(tableProperties, recordType), expected, String(expected));
+            }
         });
 
         it('rejects the default Proto record type without a descriptor', async () => {
