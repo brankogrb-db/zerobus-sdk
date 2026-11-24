@@ -739,8 +739,9 @@ await stream.close();
   ingested before it; use `flush()` to confirm everything.
 - A batch from `ingestRecords()` lands on one sub-stream, and one message ID covers it
   (`null` for an empty batch).
-- Opening is atomic: each sub-stream opens after a random delay of up to one second, and if
-  any fails, the others are closed and `build()` rejects.
+- Opening is atomic: if any sub-stream fails to open, the others are closed and `build()`
+  rejects. With more than one sub-stream, each opens after a random delay of up to one second;
+  a single sub-stream opens at once.
 - Once an ingest, flush or wait call hits a failed sub-stream, the stream rejects new records
   (until then, ingests that land on healthy sub-streams are still accepted). A rejected
   `close()` is final: retrying rejects with the same error. To get back the records that were
