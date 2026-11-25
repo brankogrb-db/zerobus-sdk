@@ -756,6 +756,8 @@ await stream.close();
   progress (up to `flushTimeoutMs`, or 30 seconds if that is larger: an ingest waits up to
   30 seconds for sub-stream capacity), then flush (up to `flushTimeoutMs` again). Size
   shutdown deadlines for the sum.
+- Await your ingest calls before `close()`. An ingest that races `close()` either lands first
+  (and `close()` flushes it) or rejects with `Stream has been closed`.
 
 ### Acknowledgment callbacks
 

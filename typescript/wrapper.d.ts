@@ -142,7 +142,8 @@ export interface MultiplexedStreamBuilder {
  * `getUnackedBatches()` return `Buffer`s; on a JSON stream, re-ingest them as
  * `buf.toString('utf8')`, since a `Buffer` is taken as Protocol Buffers bytes. If its
  * sub-stream is full, an ingest waits up to 30 seconds and then rejects; that record isn't
- * queued, and the stream stays usable.
+ * queued, and the stream stays usable. Await ingest calls before `close()`: one that races it
+ * either lands first (and `close()` flushes it) or rejects with `Stream has been closed`.
  *
  * ```typescript
  * const stream = await sdk.streamBuilder()

@@ -170,6 +170,10 @@ await stream.flush();
 const offset = await stream.ingestRecord(data);
 ```
 
+**Multiplexed streams (Beta):** `ZerobusMultiplexedStream.ingestRecord()` is not the deprecated
+style: it resolves once the record is queued, like `ingestRecordOffset()`, and resolves to a
+message ID, not an offset. See [Multiplexed Streams (Beta)](../README.md#multiplexed-streams-beta).
+
 ## Single-Record vs Batch Ingestion
 
 | Aspect | Single-Record | Batch |

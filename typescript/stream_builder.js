@@ -3,7 +3,7 @@
 'use strict';
 
 // Internal stream builder for the Zerobus TypeScript SDK. Not part of the public API:
-// users get a builder from `sdk.streamBuilder()` (wrapper.js), and tests require it directly.
+// users get a builder from `sdk.streamBuilder()` (wrapper.js).
 // It collects the table, authentication, record format and stream options, then opens a
 // stream with `build()`.
 
