@@ -1129,10 +1129,16 @@ describe('Multiplexed ack callback', () => {
             assert.strictEqual(errors, 2);
             // The dispatcher reads .then on the returned value, so a throwing getter is caught too.
             returnThrowingThen = true;
-            assert.doesNotThrow(() => dispatch('ack', 5n));
-            assert.strictEqual(failures.logged.length, 5);
+            assert.doesNotThrow(() => dispatch('ack', -5n));
+            // Each log line names the handler and the record's message ID.
+            assert.deepStrictEqual(failures.logged.map(args => args[0]), [
+                'Zerobus multiplexed stream ack callback failed (onAck, message ID 1):',
+                'Zerobus multiplexed stream ack callback failed (onAck, message ID 2):',
+                'Zerobus multiplexed stream ack callback failed (onError, message ID 3):',
+                'Zerobus multiplexed stream ack callback failed (onError, message ID 4):',
+                'Zerobus multiplexed stream ack callback failed (onAck, message ID -5):',
+            ]);
             for (const args of failures.logged) {
-                assert.strictEqual(args[0], 'Zerobus multiplexed stream ack callback failed:');
                 assert.ok(args[1] instanceof Error);
             }
             assert.strictEqual((failures.logged[0][1] as Error).message, 'ack handler failed');
@@ -1180,8 +1186,8 @@ describe('Multiplexed ack callback', () => {
             await drainEventLoop();
             assert.deepStrictEqual(failures.unhandled, []);
             assert.deepStrictEqual(failures.logged, [
-                ['Zerobus multiplexed stream ack callback failed:', ackFailure],
-                ['Zerobus multiplexed stream ack callback failed:', errorFailure],
+                ['Zerobus multiplexed stream ack callback failed (onAck, message ID 1):', ackFailure],
+                ['Zerobus multiplexed stream ack callback failed (onError, message ID 2):', errorFailure],
             ]);
         } finally {
             failures.restore();
