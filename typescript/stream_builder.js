@@ -4,8 +4,8 @@
 
 // Internal stream builder for the Zerobus TypeScript SDK. Not part of the public API:
 // users get a builder from `sdk.streamBuilder()` (wrapper.js), and tests require it directly.
-// It mirrors the Rust SDK's `stream_builder()`: collect the table, authentication, record
-// format and stream options, then open a stream with `build()`.
+// It collects the table, authentication, record format and stream options, then opens a
+// stream with `build()`.
 
 const { RecordType } = require('./index.js');
 

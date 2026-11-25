@@ -105,7 +105,8 @@ export interface StreamBuilder {
  * starts may still be pending. `flush()` confirms the records are durable, but their `onAck`
  * calls may not have run yet: only `close()` and the unacked getters wait for callbacks. A
  * callback that references its stream keeps an unclosed stream from being garbage-collected,
- * so always call `close()`.
+ * so always call `close()`. `onError` reports records that `getUnackedRecords()` and
+ * `getUnackedBatches()` also return: recover each failed record from one of them, not both.
  */
 export type MultiplexedAckCallback =
   | {
@@ -139,7 +140,9 @@ export interface MultiplexedStreamBuilder {
  * `waitForMessageId(id)` confirms only that record or batch. On an Avro stream, record objects
  * are encoded against the writer schema before ingestion. `getUnackedRecords()` and
  * `getUnackedBatches()` return `Buffer`s; on a JSON stream, re-ingest them as
- * `buf.toString('utf8')`, since a `Buffer` is taken as Protocol Buffers bytes.
+ * `buf.toString('utf8')`, since a `Buffer` is taken as Protocol Buffers bytes. If its
+ * sub-stream is full, an ingest waits up to 30 seconds and then rejects; that record isn't
+ * queued, and the stream stays usable.
  *
  * ```typescript
  * const stream = await sdk.streamBuilder()
