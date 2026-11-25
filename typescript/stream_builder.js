@@ -197,9 +197,11 @@ class MultiplexedStreamBuilder {
   }
 }
 
-function logCallbackError(error) {
+function logCallbackError(handler, messageId, error) {
   try {
-    console.error('Zerobus multiplexed stream ack callback failed:', error);
+    console.error(
+      `Zerobus multiplexed stream ack callback failed (${handler}, message ID ${messageId}):`, error
+    );
   } catch (ignored) {
     // Logging must not throw either: from the dispatcher it would crash Node.
   }
@@ -215,6 +217,7 @@ function makeAckDispatcher(callback) {
   let resolveDrained;
   const drained = new Promise(function (resolve) { resolveDrained = resolve; });
   function dispatch(kind, messageId, message) {
+    const handler = kind === 'ack' ? 'onAck' : 'onError';
     try {
       let result;
       if (kind === 'ack') {
@@ -231,10 +234,12 @@ function makeAckDispatcher(callback) {
           typeof result.then === 'function') {
         // Promise.resolve calls a thenable's `then` with real resolve/reject functions and
         // turns a throw from it into a rejection, which the handler then logs.
-        Promise.resolve(result).then(undefined, logCallbackError);
+        Promise.resolve(result).then(undefined, function (error) {
+          logCallbackError(handler, messageId, error);
+        });
       }
     } catch (error) {
-      logCallbackError(error);
+      logCallbackError(handler, messageId, error);
     }
   }
   return { dispatch, drained };
