@@ -670,10 +670,9 @@ during the stream's lifetime needs OAuth instead.
 
 ## Stream Builder
 
-`sdk.streamBuilder()` configures a stream step by step, like the Rust, Python and Java SDKs:
-set the table, one authentication method, one record format and any stream options, then
-call `build()`. It opens the same `ZerobusStream` as `createStream()`, which stays available
-unchanged.
+`sdk.streamBuilder()` configures a stream step by step: set the table, one authentication
+method, one record format and any stream options, then call `build()`. It opens the same
+`ZerobusStream` as `createStream()`, which stays available unchanged.
 
 ```typescript
 import { ZerobusSdk } from '@databricks/zerobus-ingest-sdk';
@@ -743,7 +742,9 @@ await stream.close();
   rejects. With more than one sub-stream, each opens after a random delay of up to one second;
   a single sub-stream opens at once.
 - Once an ingest, flush or wait call hits a failed sub-stream, the stream rejects new records
-  (until then, ingests that land on healthy sub-streams are still accepted). A rejected
+  (until then, ingests that land on healthy sub-streams are still accepted). A full
+  sub-stream is not a failure: an ingest waits up to 30 seconds for its capacity, then
+  rejects; that record isn't queued, and the stream stays usable. A rejected
   `close()` is final: retrying rejects with the same error. To get back the records that were
   never acknowledged, call `getUnackedRecords()` or `getUnackedBatches()` *instead of*
   `close()`: they close the stream first and return the records of every sub-stream, so you
@@ -788,6 +789,8 @@ const stream = await sdk.streamBuilder()
   last callbacks may never run.
 - A callback that references its stream keeps an unclosed stream from being
   garbage-collected, so always call `close()`.
+- `onError` reports records that `getUnackedRecords()` and `getUnackedBatches()` also return.
+  Recover each failed record from one of them, not both, or it is ingested twice.
 
 See [`examples/proto/multiplexed.ts`](examples/proto/multiplexed.ts).
 
