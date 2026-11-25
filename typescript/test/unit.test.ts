@@ -1343,13 +1343,15 @@ describe('Pre-network errors', () => {
         const script = `
             const { ZerobusSdk } = require(${JSON.stringify(path.resolve(__dirname, '..', 'wrapper.js'))});
             const sdk = new ZerobusSdk(${JSON.stringify(UNREACHABLE)}, ${JSON.stringify(UNREACHABLE)});
+            // Fails unless build() rejects with the expected error.
+            process.exitCode = 1;
             sdk.streamBuilder()
                 .table('c.s.t')
                 .oauth('id', 'secret')
                 .json().recovery(false).maxInflightRequests(3).multiplexed(4).ackCallback({ onAck() {} }).build()
                 .then(
-                    (stream) => { process.exitCode = 1; return stream.close(); },
-                    (error) => { if (!/^Failed to create multiplexed stream: /.test(error.message)) process.exitCode = 1; }
+                    (stream) => stream.close(),
+                    (error) => { if (/^Failed to create multiplexed stream: /.test(error.message)) process.exitCode = 0; }
                 );
         `;
         // Throws if the child exits non-zero or is still running after the timeout.
@@ -1402,6 +1404,12 @@ describe('Multiplexed stream package surface', () => {
                     `const stream: ZerobusMultiplexedStream = await sdk.streamBuilder().table('t').oauth('i', 's').json()\n` +
                     `    .multiplexed(2).ackCallback({ onAck(id: bigint) { void id; } }).build();\n` +
                     `const ordinary: ZerobusStream = await sdk.streamBuilder().table('t').oauth('i', 's').json().build();\n` +
+                    `const configured: ZerobusStream = await sdk.streamBuilder().table('t')\n` +
+                    `    .headersProvider({ getHeadersCallback: () => [['authorization', 'Bearer t']] })\n` +
+                    `    .compiledProto('ZGVzYw==').avro('{}').maxInflightRequests(1).recovery(false)\n` +
+                    `    .recoveryTimeoutMs(1).recoveryBackoffMs(1).recoveryRetries(1).flushTimeoutMs(1)\n` +
+                    `    .serverLackOfAckTimeoutMs(1).streamPausedMaxWaitTimeMs(1).streamPausedMaxWaitTimeMs(null).build();\n` +
+                    `void configured;\n` +
                     `const id: bigint = await stream.ingestRecord('{}');\n` +
                     `const last: bigint | null = await stream.ingestRecords([]);\n` +
                     `// @ts-expect-error the base builder has no ackCallback\n` +

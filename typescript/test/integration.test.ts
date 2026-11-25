@@ -11,7 +11,8 @@
  *
  * The table has the columns device_name STRING, temp INT and humidity BIGINT.
  *
- * Run with: npm test -- --grep integration
+ * Build with every feature first (the Avro test needs it), then run:
+ *   npm run build:debug:all && npm run test:integration
  */
 
 import { describe, it, before, after } from 'node:test';
@@ -673,27 +674,34 @@ describe('Integration Tests', { skip: SKIP_INTEGRATION }, () => {
         it('reports a record the server rejects through onError and returns it unacked', async () => {
             const { recorded, callback } = recordingCallback();
             const stream = await builder().json().recovery(false).multiplexed(1).ackCallback(callback).build();
-            // temp is an INT column, so the server rejects this record.
-            const record = JSON.stringify({ device_name: `${RUN_PREFIX}-v1-0`, temp: 'not a number', humidity: 1 });
-            const id = await stream.ingestRecord(record);
-            await assert.rejects(stream.flush(), { message: /^Failed to flush stream: / });
-            // close() settles only after the drained marker, so every callback has run here.
-            await assert.rejects(stream.close(), { message: /^Failed to close stream: / });
-            assert.deepStrictEqual(recorded.errors.map(([errorId]) => errorId), [id]);
-            assert.ok(recorded.errors[0][1].length > 0, 'onError gets a message');
-            assert.deepStrictEqual(recorded.acked, []);
-            assert.strictEqual(stream.isClosed, true);
-            await assert.rejects(stream.ingestRecord(record), { message: /^Failed to ingest record: / });
-            await assert.rejects(stream.ingestRecords([]), { message: /^Failed to ingest batch: / });
-            // A failed close keeps the stream, so its unacked records can be read back.
-            assert.deepStrictEqual(await stream.getUnackedRecords(), [Buffer.from(record)]);
-            assert.deepStrictEqual(await stream.getUnackedBatches(), [[Buffer.from(record)]]);
+            try {
+                // temp is an INT column, so the server rejects this record.
+                const record = JSON.stringify({ device_name: `${RUN_PREFIX}-v1-0`, temp: 'not a number', humidity: 1 });
+                const id = await stream.ingestRecord(record);
+                await assert.rejects(stream.flush(), { message: /^Failed to flush stream: / });
+                // close() settles only after the drained marker, so every callback has run here.
+                await assert.rejects(stream.close(), { message: /^Failed to close stream: / });
+                assert.deepStrictEqual(recorded.errors.map(([errorId]) => errorId), [id]);
+                assert.ok(recorded.errors[0][1].length > 0, 'onError gets a message');
+                assert.deepStrictEqual(recorded.acked, []);
+                assert.strictEqual(stream.isClosed, true);
+                await assert.rejects(stream.ingestRecord(record), { message: /^Failed to ingest record: / });
+                await assert.rejects(stream.ingestRecords([]), { message: /^Failed to ingest batch: / });
+                // A failed close keeps the stream, so its unacked records can be read back.
+                assert.deepStrictEqual(await stream.getUnackedRecords(), [Buffer.from(record)]);
+                assert.deepStrictEqual(await stream.getUnackedBatches(), [[Buffer.from(record)]]);
+            } catch (error) {
+                await stream.close().catch(() => {});
+                throw error;
+            }
         });
 
         it('lets Node exit with a stream that was never closed', { timeout: 90_000 }, () => {
             const script = `
                 const { ZerobusSdk } = require(${JSON.stringify(path.resolve(__dirname, '..', 'wrapper.js'))});
                 const sdk = new ZerobusSdk(process.env.ZEROBUS_SERVER_ENDPOINT, process.env.DATABRICKS_WORKSPACE_URL);
+                // Fails unless the flush below completes.
+                process.exitCode = 1;
                 (async () => {
                     const stream = await sdk.streamBuilder()
                         .table(process.env.ZEROBUS_TABLE_NAME)
@@ -703,7 +711,8 @@ describe('Integration Tests', { skip: SKIP_INTEGRATION }, () => {
                         await stream.ingestRecord(JSON.stringify({ device_name: ${JSON.stringify(`${RUN_PREFIX}-i10-`)} + i, temp: i, humidity: i }));
                     }
                     await stream.flush();
-                })().catch((error) => { console.error(error); process.exitCode = 1; });
+                    process.exitCode = 0;
+                })().catch((error) => { console.error(error); });
             `;
             // Throws if the child exits non-zero or is still running after the timeout.
             execFileSync(process.execPath, ['-e', script], { env: process.env, timeout: 60_000, stdio: 'pipe' });
@@ -744,7 +753,7 @@ describe('Integration Tests', { skip: SKIP_INTEGRATION }, () => {
                     .recovery(false).recoveryRetries(0).multiplexed(2),
                 AUTH_REJECTED
             );
-            assert.ok(calls >= 1);
+            assert.strictEqual(calls, 1);
         });
     });
 });
